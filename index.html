@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>code-server — Visual Studio Code</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root {
+    --bg:#1e1e1e; --bg2:#252526; --bg3:#2d2d2d; --side:#252526; --bar:#333333;
+    --border:#2b2b2b; --text:#cccccc; --dim:#858585; --accent:#007acc; --accent2:#0e639c;
+    --green:#4ec9b0; --yellow:#dcdcaa; --blue:#569cd6; --orange:#ce9178; --purple:#c586c0; --red:#f44747;
+  }
+  html, body { height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:'Segoe UI', system-ui, -apple-system, sans-serif; font-size:13px; }
+  button { font-family:inherit; }
+
+  /* ===== TITLE BAR (ala code-server / VS Code web) ===== */
+  .titlebar { height:35px; background:#323233; display:flex; align-items:center; gap:10px; padding:0 10px; border-bottom:1px solid #000; user-select:none; }
+  .traffic { display:flex; gap:7px; }
+  .traffic i { width:12px; height:12px; border-radius:50%; display:block; }
+  .traffic i:nth-child(1){background:#ff5f57}.traffic i:nth-child(2){background:#febc2e}.traffic i:nth-child(3){background:#28c840}
+  .titlebar .logo { display:flex; align-items:center; gap:7px; font-weight:600; color:#fff; font-size:13px; }
+  .titlebar .logo b { color:#4ec9b0; }
+  .urlbar { flex:1; max-width:520px; margin:0 auto; background:#1e1e1e; border:1px solid #3a3a3a; border-radius:6px; padding:5px 12px; color:#9cdcfe; font-size:12px; display:flex; gap:8px; align-items:center; }
+  .urlbar span.lock { color:#4ec9b0; }
+  .urlbar em { font-style:normal; color:#858585; }
+  .titlebar .right { margin-left:auto; color:#aaa; font-size:12px; display:flex; gap:14px; align-items:center; }
+  .titlebar .right .live { color:#89d185; }
+
+  .app { display:flex; height:calc(100% - 35px - 22px); }
+
+  /* ===== ACTIVITY BAR ===== */
+  .activity { width:48px; background:var(--bar); display:flex; flex-direction:column; align-items:center; padding-top:6px; gap:4px; flex-shrink:0; }
+  .activity button { width:48px; height:48px; background:none; border:none; border-left:2px solid transparent; color:#858585; font-size:21px; cursor:pointer; position:relative; }
+  .activity button:hover { color:#fff; }
+  .activity button.active { color:#fff; border-left-color:#fff; }
+  .activity button .badge { position:absolute; top:6px; right:8px; background:var(--accent); color:#fff; font-size:10px; min-width:16px; height:16px; border-radius:8px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
+  .activity .spacer { flex:1; }
+  .activity .avatar { width:28px; height:28px; border-radius:50%; background:linear-gradient(135deg,#007acc,#4ec9b0); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; margin-bottom:12px; cursor:pointer; }
+
+  /* ===== SIDEBAR ===== */
+  .sidebar { width:270px; background:var(--side); border-right:1px solid var(--border); display:flex; flex-direction:column; flex-shrink:0; }
+  .side-head { padding:11px 16px 9px; font-size:11px; letter-spacing:.08em; color:#bbbbbb; display:flex; justify-content:space-between; text-transform:uppercase; }
+  .side-head span:last-child { cursor:pointer; color:#858585; }
+  .side-body { flex:1; overflow:auto; padding:2px 0 12px; }
+  .folder { padding:5px 10px; font-weight:600; color:#ddd; cursor:pointer; display:flex; gap:6px; align-items:center; }
+  .folder:hover { background:#2a2d2e; }
+  .file { padding:4px 10px 4px 30px; cursor:pointer; display:flex; gap:8px; align-items:center; color:#ccc; white-space:nowrap; }
+  .file:hover { background:#2a2d2e; }
+  .file.active { background:#37373d; color:#fff; border-left:2px solid var(--accent); }
+  .file .ico { font-size:14px; width:16px; text-align:center; }
+  .file .dirty { margin-left:auto; color:#858585; font-size:11px; }
+  .search-box { margin:8px 12px; display:flex; gap:6px; }
+  .search-box input { flex:1; background:#3c3c3c; border:1px solid #3c3c3c; color:#ddd; padding:6px 9px; border-radius:3px; outline:none; font-size:12px; }
+  .search-box input:focus { border-color:var(--accent); }
+  .ext { display:flex; gap:10px; padding:11px 13px; border-bottom:1px solid #2d2d2d; align-items:flex-start; }
+  .ext .eico { width:36px; height:36px; border-radius:6px; background:#007acc; color:#fff; display:flex; align-items:center; justify-content:center; font-size:19px; flex-shrink:0; }
+  .ext b { color:#eee; font-size:13px; display:block; }
+  .ext p { color:#999; font-size:11px; margin:3px 0 6px; line-height:1.4; }
+  .ext button { background:#0e639c; color:#fff; border:none; padding:4px 11px; border-radius:3px; cursor:pointer; font-size:11px; }
+  .ext button.installed { background:#3c3c3c; color:#89d185; }
+  .git-item { padding:7px 16px; color:#ccc; display:flex; gap:8px; }
+  .git-item span.m { margin-left:auto; color:#e2c08d; font-size:11px; }
+  .side-note { padding:14px 16px; color:#858585; font-size:12px; line-height:1.6; }
+
+  /* ===== EDITOR ===== */
+  .editor-wrap { flex:1; display:flex; flex-direction:column; min-width:0; background:var(--bg); }
+  .tabs { height:35px; background:var(--bg2); display:flex; align-items:stretch; overflow-x:auto; flex-shrink:0; }
+  .tab { display:flex; align-items:center; gap:8px; padding:0 12px; background:var(--bg2); border-right:1px solid #1e1e1e; color:#969696; cursor:pointer; white-space:nowrap; font-size:13px; }
+  .tab.active { background:var(--bg); color:#fff; border-top:1px solid var(--accent); }
+  .tab .x { color:#858585; border-radius:3px; padding:0 4px; font-size:14px; }
+  .tab .x:hover { background:#444; color:#fff; }
+  .tab .dot { width:7px; height:7px; border-radius:50%; background:#fff; display:none; }
+  .tab.dirty .dot { display:block; } .tab.dirty .x { display:none; }
+  .breadcrumb { height:22px; padding:4px 14px; color:#858585; font-size:12px; background:var(--bg); flex-shrink:0; }
+  .breadcrumb b { color:#ccc; font-weight:400; }
+  .code-area { flex:1; overflow:auto; display:flex; font-family:'Cascadia Code','Fira Code',Consolas,monospace; font-size:13.5px; line-height:1.65; }
+  .gutter { padding:0 12px 20px 16px; text-align:right; color:#858585; user-select:none; background:var(--bg); position:sticky; left:0; }
+  .gutter div { height:22.3px; }
+  .code { padding:0 20px 30px 0; white-space:pre; outline:none; flex:1; min-width:0; }
+  .code:focus { outline:none; }
+  .tok-k { color:var(--blue); } .tok-s { color:var(--orange); } .tok-c { color:#6a9955; font-style:italic; }
+  .tok-f { color:var(--yellow); } .tok-n { color:#b5cea8; } .tok-t { color:var(--green); } .tok-p { color:var(--purple); }
+  .welcome { padding:28px 36px; color:#ccc; max-width:720px; }
+  .welcome h1 { font-size:26px; font-weight:300; color:#fff; margin-bottom:8px; }
+  .welcome h1 b { color:#4ec9b0; }
+  .welcome p { color:#999; line-height:1.7; margin-bottom:18px; }
+  .welcome .cards { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .welcome .card { background:#252526; border:1px solid #333; border-radius:8px; padding:14px; cursor:pointer; }
+  .welcome .card:hover { border-color:var(--accent); }
+  .welcome .card b { display:block; color:#fff; margin-bottom:4px; }
+  .welcome .card span { color:#999; font-size:12px; line-height:1.5; }
+
+  /* ===== PANEL / TERMINAL ===== */
+  .panel { height:210px; background:var(--bg); border-top:1px solid var(--border); display:flex; flex-direction:column; flex-shrink:0; }
+  .panel-tabs { height:35px; display:flex; align-items:center; gap:2px; padding:0 10px; font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:#969696; }
+  .panel-tabs span { padding:8px 10px; cursor:pointer; border-bottom:1px solid transparent; }
+  .panel-tabs span.active { color:#fff; border-bottom-color:var(--accent); }
+  .panel-tabs .right { margin-left:auto; display:flex; gap:10px; align-items:center; text-transform:none; letter-spacing:0; }
+  .panel-tabs button { background:none; border:1px solid #444; color:#ccc; border-radius:4px; padding:3px 9px; cursor:pointer; font-size:11px; }
+  .panel-tabs button:hover { background:#333; }
+  .terminal { flex:1; overflow:auto; padding:8px 14px 12px; font-family:Consolas,monospace; font-size:13px; line-height:1.6; }
+  .terminal .out { color:#ccc; white-space:pre-wrap; word-break:break-all; }
+  .terminal .ok { color:#89d185; } .terminal .err { color:#f44747; } .terminal .dim { color:#858585; }
+  .term-line { display:flex; gap:8px; align-items:center; }
+  .term-line .prompt { color:#4ec9b0; font-weight:700; white-space:nowrap; }
+  .term-line input { flex:1; background:none; border:none; outline:none; color:#fff; font:inherit; caret-color:#fff; }
+
+  /* ===== STATUS BAR ===== */
+  .statusbar { height:22px; background:var(--accent); color:#fff; display:flex; align-items:center; gap:0; font-size:12px; padding:0 10px; flex-shrink:0; }
+  .statusbar span { padding:0 10px; cursor:pointer; display:flex; gap:5px; align-items:center; }
+  .statusbar span:hover { background:rgba(255,255,255,.12); }
+  .statusbar .right { margin-left:auto; display:flex; }
+  .statusbar .err { background:#c72e2e; }
+
+  @media (max-width:760px){
+    .sidebar{width:210px} .urlbar{display:none} .welcome .cards{grid-template-columns:1fr}
+    .panel{height:170px}
+  }
+</style>
+</head>
+<body>
+
+<!-- TITLE BAR -->
+<div class="titlebar">
+  <div class="traffic"><i></i><i></i><i></i></div>
+  <div class="logo">◈ <span><b>code-server</b> &nbsp;·&nbsp; Visual Studio Code</span></div>
+  <div class="urlbar"><span class="lock">🔒</span> localhost:8080 <em>/ ?folder=/home/juan/project-matrix</em></div>
+  <div class="right"><span class="live">● Online</span><span>Juan</span></div>
+</div>
+
+<div class="app">
+  <!-- ACTIVITY BAR -->
+  <div class="activity">
+    <button class="active" data-view="explorer" title="Explorer">📁</button>
+    <button data-view="search" title="Search">🔍</button>
+    <button data-view="git" title="Source Control">⑂<span class="badge">3</span></button>
+    <button data-view="run" title="Run and Debug">▶</button>
+    <button data-view="extensions" title="Extensions">🧩<span class="badge">2</span></button>
+    <div class="spacer"></div>
+    <button data-view="account" title="Accounts">👤</button>
+    <button data-view="settings" title="Manage">⚙️</button>
+    <div class="avatar" title="Juan">J</div>
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div id="sideContent"></div>
+  </aside>
+
+  <!-- EDITOR -->
+  <div class="editor-wrap">
+    <div class="tabs" id="tabs"></div>
+    <div class="breadcrumb" id="crumb">project-matrix &nbsp;›&nbsp; <b>Selamat datang</b></div>
+    <div class="code-area" id="codeArea" style="display:none">
+      <div class="gutter" id="gutter"></div>
+      <div class="code" id="code" contenteditable="true" spellcheck="false"></div>
+    </div>
+    <div class="welcome" id="welcome">
+      <h1>Selamat datang di <b>code-server</b> 👋</h1>
+      <p>Ini tampilan VS Code yang berjalan di browser — sama seperti code-server di VPS kamu. Klik file di Explorer sebelah kiri untuk membuka kodenya, ketik perintah di terminal bawah, atau coba tombol di bawah ini.</p>
+      <div class="cards">
+        <div class="card" onclick="openFile('index.html')"><b>📄 Buka index.html</b><span>Lihat kode halaman Matrix yang kamu buat tadi.</span></div>
+        <div class="card" onclick="openFile('app.js')"><b>⚡ Buka app.js</b><span>Logika hujan kode Matrix, lengkap dengan komentar.</span></div>
+        <div class="card" onclick="focusTerminal()"><b>💻 Buka Terminal</b><span>Ketik <code>help</code>, <code>ls</code>, atau <code>npm run dev</code>.</span></div>
+        <div class="card" onclick="runProject()"><b>▶ Jalankan Project</b><span>Simulasi server jalan di localhost:3000.</span></div>
+      </div>
+    </div>
+
+    <!-- PANEL TERMINAL -->
+    <div class="panel">
+      <div class="panel-tabs">
+        <span class="active">Terminal</span><span onclick="showPanelMsg('Belum ada masalah. ✓')">Problems <b style="color:#fff">0</b></span><span onclick="showPanelMsg('Output bersih.')">Output</span>
+        <div class="right"><button onclick="runProject()">▶ Run</button><button onclick="clearTerminal()">Clear</button><span id="termStatus">bash — 1: bash</span></div>
+      </div>
+      <div class="terminal" id="terminal" onclick="focusTerminal()">
+        <div class="out dim">code-server v4.146.0 — VS Code di browser • ketik <span class="ok">help</span> untuk daftar perintah</div>
+        <div class="out">Last login: <span id="loginTime"></span> from 127.0.0.1</div>
+        <div class="term-line"><span class="prompt">juan@code-server:~/project-matrix$</span><input id="termInput" autocomplete="off" spellcheck="false" placeholder=""></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <span>⑂ main*</span><span>ⓧ 0 ⚠ 0</span><span>▶ Jalankan</span>
+  <div class="right"><span id="statusLang">HTML</span><span>UTF-8</span><span>LF</span><span>{} JavaScript</span><span>🔔</span></div>
+</div>
+
+<script>
+/* ================= DATA FILE ================= */
+const FILES = {
+  'index.html': { lang:'HTML', icon:'🌐', color:'#e34c26', content:
+`<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>MATRIX — Coding Mode</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Hujan kode Matrix -->
+  <canvas id="matrix"></canvas>
+
+  <div class="terminal">
+    <span>juan@matrix: ~/coding</span>
+  </div>
+
+  <script src="app.js"><\/script>
+</body>
+</html>` },
+  'app.js': { lang:'JavaScript', icon:'📜', color:'#f7df1e', content:
+`// MATRIX RAIN — app.js
+const canvas = document.getElementById('matrix');
+const ctx = canvas.getContext('2d');
+
+const CHARS = 'アイウエオ0123456789ABCDEF{};';
+let drops = [];
+
+function resize() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+  drops = Array(Math.floor(innerWidth / 16)).fill(0);
+}
+
+function draw() {
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#00ff41';
+  ctx.font = '16px monospace';
+
+  drops.forEach((y, i) => {
+    const ch = CHARS[Math.floor(Math.random() * CHARS.length)];
+    ctx.fillText(ch, i * 16, y * 16);
+    if (y * 16 > canvas.height && Math.random() > 0.975) {
+      drops[i] = 0; // jatuh lagi dari atas
+    }
+    drops[i]++;
+  });
+  requestAnimationFrame(draw);
+}
+
+resize();
+draw();` },
+  'style.css': { lang:'CSS', icon:'🎨', color:'#1572b6', content:
+`/* style.css — tema Matrix */
+* { margin: 0; padding: 0; }
+
+body {
+  background: #000;
+  overflow: hidden;
+  font-family: 'Courier New', monospace;
+}
+
+#matrix {
+  position: fixed;
+  inset: 0;
+}
+
+.terminal {
+  position: fixed;
+  left: 22px;
+  bottom: 22px;
+  color: #00ff41;
+  border: 1px solid rgba(0, 255, 65, .45);
+  border-radius: 10px;
+  background: rgba(0, 8, 2, .78);
+}` },
+  'README.md': { lang:'Markdown', icon:'📘', color:'#4ec9b0', content:
+`# project-matrix
+
+Halaman Matrix ala film, dengan nuansa PC coder.
+
+## Cara jalanin
+
+\`\`\`bash
+npm run dev
+# buka http://localhost:3000
+\`\`\`
+
+## Fitur
+
+- Hujan kode turun terus
+- Ganti warna: hijau, cyan, ungu, merah
+- Terminal mengetik sendiri
+- Klik layar untuk ganti tema
+
+Dibuat di code-server — Juan, 3 Des 2026.` },
+  'package.json': { lang:'JSON', icon:'📦', color:'#cb3837', content:
+`{
+  "name": "project-matrix",
+  "version": "1.0.0",
+  "description": "Matrix rain + coding mode",
+  "scripts": {
+    "dev": "serve . -l 3000",
+    "start": "node server.js"
+  },
+  "author": "Juan"
+}` },
+};
+
+const EXTENSIONS = [
+  { n:'Prettier', d:'Formatter kode otomatis — HTML, CSS, JS rapi sekali simpan.', i:'✨', c:'#56b3b4' },
+  { n:'Python', d:'IntelliSense, linting & debugging untuk Python.', i:'🐍', c:'#3776ab' },
+  { n:'Live Server', d:'Jalankan halaman langsung di browser dengan auto-reload.', i:'🌐', c:'#e34c26' },
+  { n:'GitLens', d:'Lihat siapa mengubah baris kode ini, dan kapan.', i:'🔍', c:'#8a2be2' },
+];
+
+/* ================= SIDEBAR ================= */
+const side = document.getElementById('sideContent');
+let currentView = 'explorer';
+
+function renderSide() {
+  if (currentView === 'explorer') {
+    side.innerHTML = `<div class="side-head"><span>Explorer</span><span>⋯</span></div>
+    <div class="side-body">
+      <div class="folder">▾ 📁 project-matrix</div>
+      ${Object.keys(FILES).map(f => `<div class="file ${openTabs.includes(f) && activeFile===f ? 'active':''}" onclick="openFile('${f}')"><span class="ico" style="color:${FILES[f].color}">${FILES[f].icon}</span>${f}${f==='app.js'?'<span class="dirty">M</span>':''}</div>`).join('')}
+      <div class="side-note">💡 Klik file untuk membuka tab.<br>Ketik langsung di editor — tab akan bertanda • kalau ada perubahan.</div>
+    </div>`;
+  } else if (currentView === 'search') {
+    side.innerHTML = `<div class="side-head"><span>Search</span></div><div class="search-box"><input id="q" placeholder="Cari di file... (mis: matrix)" oninput="doSearch(this.value)"></div><div class="side-body" id="searchRes"><div class="side-note">Ketik kata kunci di atas.<br>Contoh: <b style="color:#ccc">matrix</b>, <b style="color:#ccc">canvas</b>, <b style="color:#ccc">function</b></div></div>`;
+  } else if (currentView === 'git') {
+    side.innerHTML = `<div class="side-head"><span>Source Control</span><span>3</span></div><div class="side-body">
+      <div class="git-item">📄 app.js <span class="m">M</span></div>
+      <div class="git-item">📄 index.html <span class="m">M</span></div>
+      <div class="git-item">📄 style.css <span class="m">M</span></div>
+      <div class="side-note">Branch: <b style="color:#ccc">main</b><br>Belum di-commit: 3 file berubah.</div></div>`;
+  } else if (currentView === 'run') {
+    side.innerHTML = `<div class="side-head"><span>Run and Debug</span></div><div class="side-body"><div class="side-note">▶ <b style="color:#ccc">Run Project</b><br><br>Klik tombol Run di panel terminal, atau tekan F5.<br><br>Server akan jalan di <b style="color:#ccc">localhost:3000</b></div>
+    <div style="padding:0 16px"><button onclick="runProject()" style="width:100%;background:#0e639c;color:#fff;border:none;padding:9px;border-radius:4px;cursor:pointer">▶ Run and Debug</button></div></div>`;
+  } else if (currentView === 'extensions') {
+    side.innerHTML = `<div class="side-head"><span>Extensions</span></div><div class="side-body">${EXTENSIONS.map((e,i)=>`<div class="ext"><div class="eico" style="background:${e.c}">${e.i}</div><div><b>${e.n}</b><p>${e.d}</p><button id="ext${i}" onclick="toggleExt(${i},this)">Install</button></div></div>`).join('')}</div>`;
+  } else {
+    side.innerHTML = `<div class="side-head"><span>${currentView==='account'?'Accounts':'Settings'}</span></div><div class="side-body"><div class="side-note">${currentView==='account'?'Login sebagai <b style="color:#ccc">Juan</b><br>GitHub: terhubung ✓':'Tema: <b style="color:#ccc">Dark Modern</b><br>Font: Cascadia Code, 13.5px<br>Auto Save: onFocusChange'}</div></div>`;
+  }
+}
+function doSearch(q) {
+  const res = document.getElementById('searchRes'); if (!res) return;
+  if (!q.trim()) { res.innerHTML = '<div class="side-note">Ketik kata kunci di atas.</div>'; return; }
+  const hits = Object.keys(FILES).filter(f => FILES[f].content.toLowerCase().includes(q.toLowerCase()));
+  res.innerHTML = hits.length ? hits.map(f => `<div class="file" onclick="openFile('${f}')"><span class="ico">${FILES[f].icon}</span>${f}</div>`).join('') : '<div class="side-note">Tidak ada hasil untuk “'+q+'”.</div>';
+}
+function toggleExt(i, btn) {
+  const on = btn.textContent === 'Install';
+  btn.textContent = on ? '✓ Installed' : 'Install';
+  btn.classList.toggle('installed', on);
+  termPrint(on ? `✓ Extension "${EXTENSIONS[i].n}" terinstall.` : `Extension "${EXTENSIONS[i].n}" dihapus.`, 'ok');
+}
+document.querySelectorAll('.activity button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('.activity button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); currentView = b.dataset.view; renderSide();
+}));
+
+/* ================= EDITOR / TABS ================= */
+let openTabs = [], activeFile = null;
+const tabsEl = document.getElementById('tabs'), codeEl = document.getElementById('code'),
+      gutterEl = document.getElementById('gutter'), crumbEl = document.getElementById('crumb'),
+      welcomeEl = document.getElementById('welcome'), codeAreaEl = document.getElementById('codeArea');
+
+function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function highlight(code, lang) {
+  let h = esc(code);
+  if (lang === 'JavaScript') {
+    h = h.replace(/(\/\/[^\n]*)/g, '<span class="tok-c">$1</span>')
+         .replace(/(&#39;.*?&#39;|'[^'\n]*'|"[^"\n]*"|`[^`]*`)/g, '<span class="tok-s">$1</span>')
+         .replace(/\b(const|let|var|function|return|if|else|for|while|new|document|window|Math|Array)\b/g, '<span class="tok-k">$1</span>')
+         .replace(/\b(\d+)\b/g, '<span class="tok-n">$1</span>');
+  } else if (lang === 'HTML') {
+    h = h.replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-c">$1</span>')
+         .replace(/(&lt;\/?[a-zA-Z][^&]*?&gt;)/g, '<span class="tok-k">$1</span>')
+         .replace(/"([^"]*)"/g, '<span class="tok-s">"$1"</span>');
+  } else if (lang === 'CSS') {
+    h = h.replace(/(\/\*[\s\S]*?\*\/)/g, '<span class="tok-c">$1</span>')
+         .replace(/([.#]?[a-zA-Z-]+)(?=\s*\{)/g, '<span class="tok-y tok-f">$1</span>')
+         .replace(/([a-z-]+)(?=:)/g, '<span class="tok-t">$1</span>');
+  }
+  return h;
+}
+function renderTabs() {
+  tabsEl.innerHTML = openTabs.map(f => `<div class="tab ${f===activeFile?'active':''} ${FILES[f].dirty?'dirty':''}" onclick="openFile('${f}')"><span style="color:${FILES[f].color}">${FILES[f].icon}</span>${f}<span class="dot"></span><span class="x" onclick="event.stopPropagation();closeTab('${f}')">×</span></div>`).join('');
+}
+function renderCode() {
+  if (!activeFile) { welcomeEl.style.display='block'; codeAreaEl.style.display='none'; crumbEl.innerHTML='project-matrix &nbsp;›&nbsp; <b>Selamat datang</b>'; return; }
+  welcomeEl.style.display='none'; codeAreaEl.style.display='flex';
+  const f = FILES[activeFile];
+  codeEl.innerHTML = highlight(f.content, f.lang);
+  const lines = f.content.split('\n').length;
+  gutterEl.innerHTML = Array.from({length:lines},(_,i)=>`<div>${i+1}</div>`).join('');
+  crumbEl.innerHTML = `project-matrix &nbsp;›&nbsp; <b>${activeFile}</b>`;
+  document.getElementById('statusLang').textContent = f.lang;
+}
+function openFile(name) {
+  if (!openTabs.includes(name)) openTabs.push(name);
+  activeFile = name; renderTabs(); renderCode(); renderSide();
+}
+function closeTab(name) {
+  openTabs = openTabs.filter(f => f !== name);
+  if (activeFile === name) activeFile = openTabs[openTabs.length-1] || null;
+  renderTabs(); renderCode(); renderSide();
+}
+codeEl.addEventListener('input', () => {
+  if (!activeFile) return;
+  FILES[activeFile].content = codeEl.innerText;
+  FILES[activeFile].dirty = true;
+  const lines = FILES[activeFile].content.split('\n').length;
+  gutterEl.innerHTML = Array.from({length:lines},(_,i)=>`<div>${i+1}</div>`).join('');
+  renderTabs();
+});
+codeEl.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); document.execCommand('insertText', false, '  '); } });
+
+/* ================= TERMINAL ================= */
+const term = document.getElementById('terminal'), termInput = document.getElementById('termInput');
+document.getElementById('loginTime').textContent = new Date().toLocaleString('id-ID');
+function focusTerminal(){ termInput.focus(); }
+function termPrint(text, cls='') {
+  const div = document.createElement('div');
+  div.className = 'out ' + cls; div.textContent = text;
+  term.insertBefore(div, term.querySelector('.term-line'));
+  term.scrollTop = term.scrollHeight;
+}
+function showPanelMsg(m){ termPrint(m, 'dim'); }
+function clearTerminal(){ term.querySelectorAll('.out').forEach(e => e.remove()); }
+function runProject(){
+  termPrint('$ npm run dev', 'ok');
+  setTimeout(()=>termPrint('> project-matrix@1.0.0 dev\n> serve . -l 3000', ''), 250);
+  setTimeout(()=>termPrint('✔ Server jalan di http://localhost:3000 — buka di browser!', 'ok'), 700);
+  focusTerminal();
+}
+termInput.addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const cmd = termInput.value.trim(); termInput.value = '';
+  termPrint('juan@code-server:~/project-matrix$ ' + cmd, 'dim');
+  const [c, ...rest] = cmd.split(' ');
+  switch ((c||'').toLowerCase()) {
+    case '': break;
+    case 'help': termPrint('Perintah: help • ls • pwd • clear • date • whoami • open <file> • npm run dev • exit', 'ok'); break;
+    case 'ls': termPrint(Object.keys(FILES).join('   ')); break;
+    case 'pwd': termPrint('/home/juan/project-matrix'); break;
+    case 'whoami': termPrint('juan'); break;
+    case 'date': termPrint(new Date().toString()); break;
+    case 'clear': clearTerminal(); break;
+    case 'open': rest[0] && FILES[rest[0]] ? openFile(rest[0]) : termPrint('File tidak ditemukan. Coba: ' + Object.keys(FILES).join(', '), 'err'); break;
+    case 'npm': runProject(); break;
+    case 'exit': termPrint('Terminal tidak bisa ditutup dari sini — ini demo 😄', 'dim'); break;
+    default: termPrint(`bash: ${c}: command not found — ketik help`, 'err');
+  }
+  term.scrollTop = term.scrollHeight;
+});
+
+renderSide();
+</script>
+</body>
+</html>
